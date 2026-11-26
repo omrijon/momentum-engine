@@ -1,5 +1,7 @@
 # momentum-engine
 
+[![test](https://github.com/omrijon/momentum-engine/actions/workflows/test.yml/badge.svg)](https://github.com/omrijon/momentum-engine/actions/workflows/test.yml)
+
 A transparent, zero-dependency **0–100 scoring engine for stocks**. It turns price action, your own thesis inputs and the market regime into one explainable score, a band and a confidence level.
 
 Every score shows its work: which factors were available, how much each weighed, the strongest input and the main drag. Missing data lowers confidence instead of being guessed.
@@ -53,6 +55,27 @@ const results = scoreAll([{
   dataQuality: 90,
 }], { regime, weights: { momentum: 15 } });
 ```
+
+## Backtest
+
+Check whether the score actually ranks forward returns on your own data. At each bar the engine sees only past closes (no look-ahead), and the outcome is the return over the next `horizon` bars.
+
+```js
+import { backtest } from "./src/index.js";
+
+const res = backtest({ AAA: closesA, BBB: closesB }, {
+  warmup: 40,      // bars before the first score
+  horizon: 4,      // forward bars measured
+  step: 4,         // non-overlapping windows
+  meta: (ticker) => ({ conviction: "MEDIUM" }),
+  ctx: (ticker, t) => ({ /* regime, weights at bar t */ }),
+});
+
+res.ic;      // Spearman rank correlation between score and forward return
+res.byBand;  // [{ band, n, meanReturn, hitRate }, ...]
+```
+
+`npm run backtest` runs it on synthetic random walks, where the IC should be near zero. A useful score shows a positive IC and higher bands outperforming lower ones on real data.
 
 ## Input schema
 
