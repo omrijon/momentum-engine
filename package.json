@@ -1,6 +1,6 @@
 {
   "name": "momentum-engine",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Transparent 0–100 multi-factor scoring engine for stocks: trend, momentum, risk/reward, downside risk and market regime. Zero dependencies.",
   "type": "module",
   "main": "src/index.js",
@@ -10,7 +10,32 @@
     "demo": "node examples/demo.mjs",
     "backtest": "node examples/backtest.mjs"
   },
-  "keywords": ["trading", "momentum", "stock-scoring", "technical-analysis", "rsi", "macd", "quant"],
+  "keywords": [
+    "trading",
+    "momentum",
+    "stock-scoring",
+    "technical-analysis",
+    "rsi",
+    "macd",
+    "quant"
+  ],
   "license": "MIT",
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18.11"
+  },
+  "bin": {
+    "momentum-backtest": "bin/momentum-backtest.mjs"
+  },
+  "files": [
+    "src",
+    "bin",
+    "CHANGELOG.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/omrijon/momentum-engine.git"
+  },
+  "bugs": "https://github.com/omrijon/momentum-engine/issues",
+  "homepage": "https://github.com/omrijon/momentum-engine#readme",
+  "author": "omrijon"
 }

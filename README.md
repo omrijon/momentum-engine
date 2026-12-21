@@ -30,12 +30,12 @@ Every score shows its work: which factors were available, how much each weighed,
 
 **Bands:** 80+ strong · 65–79 positive · 50–64 neutral · 35–49 caution · <35 high risk. Owned and unowned tickers get different labels, for example `STRONG HOLD` vs. `STRONG CANDIDATE`.
 
-**Confidence** comes from weight coverage (≥85% HIGH, ≥60% MEDIUM, ≥35% LOW). A high-volatility regime caps it at MEDIUM, and stale data drops it to LOW.
+**Confidence** comes from weight coverage (≥85% HIGH, ≥60% MEDIUM, ≥35% LOW). Below 35% there is no score: `score` is `null` and the band is `INSUFFICIENT DATA`. A high-volatility regime caps it at MEDIUM, and stale data drops it to LOW.
 
 ## Quick start
 
 ```bash
-git clone https://github.com/<you>/momentum-engine.git
+git clone https://github.com/omrijon/momentum-engine.git
 cd momentum-engine
 npm run demo   # synthetic data, no API keys
 npm test
@@ -58,24 +58,61 @@ const results = scoreAll([{
 
 ## Backtest
 
-Check whether the score actually ranks forward returns on your own data. At each bar the engine sees only past closes (no look-ahead), and the outcome is the return over the next `horizon` bars.
+Check whether the score ranks forward returns on your own data. At each date the engine sees only past closes (no look-ahead), and the outcome is the return over the next `horizon` bars.
+
+### From a price file
+
+Any CSV with the columns `date` (YYYY-MM-DD), `ticker` and `close` works. Use closes adjusted for dividends and splits.
+
+```bash
+node bin/momentum-backtest.mjs prices.csv            # weekly bars, 4 weeks forward
+node bin/momentum-backtest.mjs prices.csv --help     # daily bars, horizon, JSON output
+```
+
+### From code
 
 ```js
 import { backtest } from "./src/index.js";
 
-const res = backtest({ AAA: closesA, BBB: closesB }, {
-  warmup: 40,      // bars before the first score
+const res = backtest({
+  AAA: { dates: datesA, closes: closesA },   // ISO dates, so different histories line up
+  BBB: { dates: datesB, closes: closesB },
+}, {
+  warmup: 40,      // bars a ticker needs before its first score
   horizon: 4,      // forward bars measured
   step: 4,         // non-overlapping windows
+  minNames: 5,     // tickers needed on a date for it to count
   meta: (ticker) => ({ conviction: "MEDIUM" }),
-  ctx: (ticker, t) => ({ /* regime, weights at bar t */ }),
+  ctx: (ticker, t, date) => ({ /* regime, weights at that date */ }),
 });
 
-res.ic;      // Spearman rank correlation between score and forward return
-res.byBand;  // [{ band, n, meanReturn, hitRate }, ...]
+res.ic;        // mean same-date rank correlation between score and forward return
+res.tStat;     // ic divided by its standard error (null when windows overlap)
+res.pooledIc;  // one correlation over everything, for comparison
+res.byBand;    // [{ band, n, meanReturn, meanExcess, hitRate }, ...]
 ```
 
-`npm run backtest` runs it on synthetic random walks, where the IC should be near zero. A useful score shows a positive IC and higher bands outperforming lower ones on real data.
+### Reading the result
+
+- **`ic` compares tickers with each other on the same date.** A rally that lifts every ticker adds nothing to it. `pooledIc` mixes in market moves and can look strong when the score has no skill.
+- **`tStat` asks whether the result could be luck.** Below 2 in absolute value, treat it as luck. If you try many settings and keep the best one, 2 is too low a bar.
+
+`npm run backtest` runs it on synthetic random walks, where the IC should be near zero.
+
+### Results on real data
+
+| Universe | Period | Dates | Same-date IC | t |
+|---|---|---|---|---|
+| 24 ETFs, weekly bars, 4 weeks forward | Oct 2005 to Nov 2026 | 276 | 0.024 | 1.6 |
+
+**This does not show that the score predicts returns.** The IC is slightly positive, but t is below 2. ETFs scoring 65 to 79 beat the same-date average by 0.09% over four weeks, before costs, and none scored 80 or higher.
+
+What to know about this test:
+
+- The universe and settings were fixed before the run, and it was run once with the default weights.
+- Only three factors were tested: technical trend, momentum and downside risk, 35% of the total weight. The others need your own inputs, which have no history here.
+- The ETFs are XLB, XLE, XLF, XLI, XLK, XLP, XLU, XLV, XLY, EWA, EWC, EWG, EWH, EWI, EWJ, EWL, EWM, EWP, EWQ, EWS, EWU, EWW, EWY and EWZ. All still trade today, so some survivorship bias remains.
+- Prices are adjusted daily closes from Yahoo Finance. They are not included in this repo.
 
 ## Input schema
 
@@ -84,7 +121,7 @@ All fields are optional. Factors without data are skipped, not guessed.
 | Field | Type | Notes |
 |---|---|---|
 | `ticker` | string | |
-| `owned`, `onWatchlist` | boolean | |
+| `owned`, `onWatchlist` | boolean | Leave `owned` out if unknown; `false` means no position |
 | `conviction` | `HIGH` \| `MEDIUM` \| `LOW` | |
 | `stance` | `BUY` \| `WAIT` \| `SPEC` \| `AVOID` | |
 | `tags` | string[] | `defensive`, `value`, `low-beta` add portfolio-fit points |
@@ -99,6 +136,10 @@ Context (`ctx`): `regime`, `weights`, `maxAllocationPct`, `reliability` (`{ [sig
 1. **Explainable over clever.** Every point can be traced back to a factor and a note.
 2. **Missing data is not neutral data.** It shrinks coverage and confidence.
 3. **Bring your own data.** No fetchers, no keys, no network calls. Pipe in prices from any source.
+
+## Contributing
+
+Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the tests, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ## License
 
