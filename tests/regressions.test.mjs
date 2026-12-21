@@ -39,3 +39,10 @@ test("a factor with zero weight is never named and never listed as missing", () 
   assert.ok(!r.reason.includes("Conviction"));
   assert.ok(!r.missingData.includes("Data quality"));
 });
+
+test("a backtest counts the snapshots it could not score", () => {
+  assert.equal(backtest({ X: waves }).unscored, 0);
+  const res = backtest({ X: waves }, { ctx: () => ({ weights: { conviction: 60 } }) });
+  assert.equal(res.observations, 0);
+  assert.ok(res.unscored > 0);
+});

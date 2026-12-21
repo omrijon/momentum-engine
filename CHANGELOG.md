@@ -14,7 +14,7 @@
 
 - `momentum-backtest`, a command that runs the backtest on a CSV price file.
 - `parsePriceCsv()` and `toWeekly()`.
-- `tStat`, `dates`, `icByDate` and `meanExcess` in backtest results, and dated series as input.
+- `tStat`, `dates`, `unscored`, `icByDate` and `meanExcess` in backtest results, and dated series as input.
 - First results on real data, in the README.
 
 ### Changed (may affect your code)

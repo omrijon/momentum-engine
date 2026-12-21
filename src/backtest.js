@@ -72,6 +72,7 @@ function normalize(ticker, series) {
  * @returns
  *   ic        mean same-date rank correlation between score and forward return
  *   tStat     ic divided by its standard error; null when windows overlap (step < horizon)
+ *   unscored  snapshots skipped because too little factor weight had data (see MIN_COVERAGE)
  *   dates     number of dates behind ic
  *   pooledIc  one correlation over all observations; includes market-wide moves
  */
@@ -86,6 +87,7 @@ export function backtest(seriesByTicker, { warmup = 40, horizon = 4, step = 1, m
   const calendar = [...new Set(all.flatMap((s) => s.keys))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const obs = [];
   const icByDate = [];
+  let unscored = 0;
 
   for (let c = warmup; c + horizon < calendar.length; c += step) {
     const date = calendar[c], exit = calendar[c + horizon];
@@ -95,7 +97,7 @@ export function backtest(seriesByTicker, { warmup = 40, horizon = 4, step = 1, m
       const t = s.index.get(date), x = s.index.get(exit);
       if (t == null || x == null || t < warmup) continue;
       const r = scoreTicker({ ticker: s.ticker, ...meta(s.ticker), ...technicals(s.closes.slice(0, t + 1), technicalsOpts) }, ctx(s.ticker, t, date));
-      if (r.score == null) continue;
+      if (r.score == null) { unscored++; continue; }
       today.push({ ticker: s.ticker, t, date, score: r.score, band: bucket(r.score), raw: (s.closes[x] / s.closes[t] - 1) * 100 });
     }
     if (!today.length) continue;
@@ -128,6 +130,7 @@ export function backtest(seriesByTicker, { warmup = 40, horizon = 4, step = 1, m
 
   return {
     observations: obs.length,
+    unscored,
     horizon,
     ic: round(ic, 3),
     tStat: round(tStat, 2),

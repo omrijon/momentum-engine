@@ -51,6 +51,18 @@ test("the command runs on a price file and reports errors cleanly", () => {
     assert.equal(out.tickers, 6);
     assert.ok(out.dates > 0);
     assert.match(spawnSync(process.execPath, [cli, file], { encoding: "utf8" }).stdout, /IC/);
+    const days = ["date,ticker,close"];
+    for (let k = 0; k < 6; k++) for (let i = 0, n = 0; n < 260; i++) {
+      const d = new Date(Date.UTC(2022, 0, 3) + i * 864e5);
+      if (d.getUTCDay() % 6 === 0) continue;
+      days.push(`${d.toISOString().slice(0, 10)},T${k},${(100 + k * n * 0.1 + Math.sin(n / 5 + k) * 4).toFixed(2)}`);
+      n++;
+    }
+    const dailyFile = join(dir, "d.csv");
+    writeFileSync(dailyFile, days.join("\n"));
+    const daily = JSON.parse(spawnSync(process.execPath, [cli, dailyFile, "--bars", "daily", "--json"], { encoding: "utf8" }).stdout);
+    assert.equal(daily.horizon, 20);
+    assert.equal(daily.observations, 6 * 2);   // bars 200 and 220 have a full 20 bar window; 240 does not
     for (const args of [[], [join(dir, "nope.csv")], [file, "--horizon", "x"], [file, "--bars", "hourly"]]) {
       const bad = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
       assert.equal(bad.status, 1);

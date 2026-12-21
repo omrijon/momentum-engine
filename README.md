@@ -95,6 +95,7 @@ res.byBand;    // [{ band, n, meanReturn, meanExcess, hitRate }, ...]
 ### Reading the result
 
 - **`ic` compares tickers with each other on the same date.** A rally that lifts every ticker adds nothing to it. `pooledIc` mixes in market moves and can look strong when the score has no skill.
+- **`unscored` counts snapshots with too little data for a score.** Price data alone covers 35% of the default weights, exactly the minimum. If you raise the weight of a factor you have no data for, nothing gets scored.
 - **`tStat` asks whether the result could be luck.** Below 2 in absolute value, treat it as luck. If you try many settings and keep the best one, 2 is too low a bar.
 
 `npm run backtest` runs it on synthetic random walks, where the IC should be near zero.
