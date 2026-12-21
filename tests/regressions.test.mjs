@@ -32,3 +32,10 @@ test("RSI is neutral on a flat series and still 100 on a rising one", () => {
   assert.equal(rsi(Array.from({ length: 30 }, (_, i) => 100 + i)), 100);
 });
 
+test("a factor with zero weight is never named and never listed as missing", () => {
+  const t = { ticker: "Z", trend: "BULLISH", conviction: "HIGH", stance: "BUY", riskRewardRatio: 2, rsi: 50, volProxy: 30 };
+  const r = scoreTicker(t, { weights: { conviction: 0, dataQuality: 0 } });
+  assert.notEqual(r.topPositive.factor, "Conviction");
+  assert.ok(!r.reason.includes("Conviction"));
+  assert.ok(!r.missingData.includes("Data quality"));
+});

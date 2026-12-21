@@ -132,7 +132,7 @@ export function scoreTicker(t, ctx = {}) {
     if (r.available) { weighted += r.value * w; availableW += w; }
   }
 
-  const missingData = Object.entries(parts).filter(([, p]) => !p.available).map(([k]) => WEIGHT_LABELS[k]);
+  const missingData = Object.entries(parts).filter(([, p]) => !p.available && p.weight > 0).map(([k]) => WEIGHT_LABELS[k]);
   const coverage = totalW > 0 ? availableW / totalW : 0;
   if (coverage < MIN_COVERAGE) {
     return {
@@ -158,7 +158,7 @@ export function scoreTicker(t, ctx = {}) {
     : score >= 35 ? "CAUTION / REVIEW"
     : t.owned ? "HIGH RISK / TRIM REVIEW" : "HIGH RISK / AVOID";
 
-  const avail = Object.entries(parts).filter(([, p]) => p.available);
+  const avail = Object.entries(parts).filter(([, p]) => p.available && p.weight > 0);
   const top = [...avail].sort((a, b) => b[1].value - a[1].value)[0];
   const worst = [...avail].sort((a, b) => a[1].value - b[1].value)[0];
   const fmt = (e) => e && { factor: WEIGHT_LABELS[e[0]], value: Math.round(e[1].value), note: e[1].note };
