@@ -34,6 +34,9 @@ export const WEIGHT_LABELS = {
   historicalReliability: "Historical reliability",
 };
 
+// Below this share of factor weight there is no score, only INSUFFICIENT DATA.
+export const MIN_COVERAGE = 0.35;
+
 const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 
 export const factors = {
@@ -49,6 +52,7 @@ export const factors = {
     return { available: true, value: clamp(v), note: t.owned && !t.onWatchlist ? "owned without thesis" : null };
   },
   allocationRisk(t, ctx) {
+    if (t.owned == null) return { available: false };
     if (!t.owned) return { available: true, value: 70, note: "no allocation yet" };
     if (t.allocationPct == null) return { available: false };
     const cap = ctx.maxAllocationPct ?? 15;                // 0% → 80, cap → 40, 2×cap → 0
@@ -128,8 +132,14 @@ export function scoreTicker(t, ctx = {}) {
     if (r.available) { weighted += r.value * w; availableW += w; }
   }
 
-  if (availableW === 0) {
-    return { ticker: t.ticker, score: null, band: "INSUFFICIENT DATA", confidence: "INSUFFICIENT DATA", parts, missingData: Object.values(WEIGHT_LABELS) };
+  const missingData = Object.entries(parts).filter(([, p]) => !p.available).map(([k]) => WEIGHT_LABELS[k]);
+  const coverage = totalW > 0 ? availableW / totalW : 0;
+  if (coverage < MIN_COVERAGE) {
+    return {
+      ticker: t.ticker, score: null, band: "INSUFFICIENT DATA", confidence: "INSUFFICIENT DATA",
+      coverage: Math.round(coverage * 100), parts, missingData, topPositive: null, topRisk: null,
+      reason: `Only ${Math.round(coverage * 100)}% of the factor weight has data; ${MIN_COVERAGE * 100}% is needed for a score.`,
+    };
   }
 
   let score = weighted / availableW;
@@ -137,10 +147,9 @@ export function scoreTicker(t, ctx = {}) {
   if (!t.owned && ctx.regime?.strongSetupBonus && (t.entryGrade ?? 0) >= 65) score += ctx.regime.strongSetupBonus;
   score = Math.round(clamp(score));
 
-  const coverage = availableW / totalW;
-  let confidence = coverage >= 0.85 ? "HIGH" : coverage >= 0.6 ? "MEDIUM" : coverage >= 0.35 ? "LOW" : "INSUFFICIENT DATA";
+  let confidence = coverage >= 0.85 ? "HIGH" : coverage >= 0.6 ? "MEDIUM" : "LOW";
   if (ctx.regime?.confidenceCap === "MEDIUM" && confidence === "HIGH") confidence = "MEDIUM";
-  if (ctx.staleData && confidence !== "INSUFFICIENT DATA") confidence = "LOW";
+  if (ctx.staleData) confidence = "LOW";
 
   const band =
     score >= 80 ? (t.owned ? "STRONG HOLD" : "STRONG CANDIDATE")
@@ -156,7 +165,7 @@ export function scoreTicker(t, ctx = {}) {
 
   return {
     ticker: t.ticker, score, band, confidence, coverage: Math.round(coverage * 100), parts,
-    missingData: Object.entries(parts).filter(([, p]) => !p.available).map(([k]) => WEIGHT_LABELS[k]),
+    missingData,
     topPositive: fmt(top), topRisk: fmt(worst),
     reason: `${band} at ${score}/100 — ${WEIGHT_LABELS[top[0]]} is the strongest input; ${WEIGHT_LABELS[worst[0]]} is the main drag.`,
   };
